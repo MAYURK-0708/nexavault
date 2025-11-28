@@ -28,7 +28,7 @@ export type RootStackParamList = {
   SecuritySetup: undefined;
   Login: undefined;
   Dashboard: undefined;
-  SendMoney: { recipient?: string; amount?: string } | undefined;
+  SendMoney: { recipient?: string; amount?: string; openContacts?: boolean } | undefined;
   QRScanner: undefined;
   FraudScan: undefined;
   Balance: undefined;

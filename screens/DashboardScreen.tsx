@@ -104,15 +104,25 @@ function VoiceAssistantButton({ onPress }: { onPress: () => void }) {
       onPressOut={() => {
         scale.value = withSpring(1, { damping: 15, stiffness: 200 });
       }}
-      style={[
-        styles.voiceAssistantButton,
-        { backgroundColor: NexaVaultColors.voiceAssistant },
-        Shadows.lg,
-        animatedStyle,
-      ]}
+      style={[styles.menuItem, animatedStyle]}
     >
-      <Feather name="mic" size={32} color="#FFFFFF" />
-      <ThemedText style={styles.voiceLabel}>{t("voiceAssistant").toUpperCase()}</ThemedText>
+      <View
+        style={[
+          styles.menuIconContainer,
+          {
+            width: MENU_ITEM_SIZE,
+            height: MENU_ITEM_SIZE,
+            borderRadius: MENU_ITEM_SIZE / 2,
+            backgroundColor: NexaVaultColors.voiceAssistant,
+          },
+          Shadows.lg,
+        ]}
+      >
+        <Feather name="mic" size={MENU_ITEM_SIZE * 0.4} color="#FFFFFF" />
+      </View>
+      <ThemedText type="caption" style={[styles.menuLabel, { color: theme.textSecondary }]}>
+        {t("voiceAssistant").toUpperCase()}
+      </ThemedText>
     </AnimatedPressable>
   );
 }
@@ -255,7 +265,7 @@ export default function DashboardScreen() {
             icon="send"
             label={t("sendMoney")}
             color={NexaVaultColors.primary}
-            onPress={() => navigation.navigate("SendMoney")}
+            onPress={() => navigation.navigate("SendMoney", { openContacts: true })}
           />
           <View style={styles.balanceContainer}>
             <MenuItem
@@ -263,7 +273,7 @@ export default function DashboardScreen() {
               label=""
               color={NexaVaultColors.info}
               onPress={() => navigation.navigate("Balance")}
-              size={60}
+              size={MENU_ITEM_SIZE}
             />
           </View>
         </View>
@@ -426,15 +436,11 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   voiceAssistantButton: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
     alignItems: "center",
     justifyContent: "center",
   },
   voiceLabel: {
-    color: "#FFFFFF",
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: "600",
     marginTop: Spacing.xs,
     textAlign: "center",

@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import RootNavigator from "@/navigation/RootNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -16,6 +17,7 @@ import { NexaVaultColors } from "@/constants/theme";
 function AppContent() {
   const { isLoading } = useAuth();
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
 
   if (isLoading) {
     return (
@@ -28,7 +30,9 @@ function AppContent() {
   return (
     <>
       <NavigationContainer>
-        <RootNavigator />
+        <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.backgroundRoot }}>
+          <RootNavigator />
+        </View>
       </NavigationContainer>
       <StatusBar style={isDark ? "light" : "dark"} />
     </>

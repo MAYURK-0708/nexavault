@@ -16,6 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Spacing, BorderRadius, NexaVaultColors, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootNavigator";
+import { FlatList, Modal, ActivityIndicator } from "react-native";
 
 const RECENT_CONTACTS = [
   { id: "1", name: "Rahul Sharma", upiId: "rahul@upi", avatar: "R" },
@@ -85,15 +86,87 @@ export default function SendMoneyScreen() {
   const { t } = useLanguage();
 
   const [recipient, setRecipient] = useState(route.params?.recipient || "");
+  const [recipientName, setRecipientName] = useState("");
   const [amount, setAmount] = useState(route.params?.amount || "");
   const [note, setNote] = useState("");
   const [selectedContact, setSelectedContact] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [contactsModalVisible, setContactsModalVisible] = useState(false);
+  const [contactsList, setContactsList] = useState<Array<any>>([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const handleContactSelect = (contact: typeof RECENT_CONTACTS[0]) => {
     setSelectedContact(contact.id);
     setRecipient(contact.upiId);
+    setRecipientName(contact.name);
   };
+
+  // Clean phone number to digits only
+  const normalizePhone = (phone: string) => phone.replace(/[^0-9+]/g, "");
+
+  const loadContacts = async () => {
+    setLoadingContacts(true);
+    try {
+      // Dynamic import so app still runs if expo-contacts isn't installed
+      const ContactsModule = await import("expo-contacts");
+
+      const { status } = await ContactsModule.requestPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permission required", "Contacts permission is required to pick a contact.");
+        setLoadingContacts(false);
+        return;
+      }
+
+      const { data } = await ContactsModule.getContactsAsync({ fields: [ContactsModule.Fields.PhoneNumbers, ContactsModule.Fields.Emails] });
+      if (!data || data.length === 0) {
+        Alert.alert("No contacts", "No contacts found on this device.");
+        setLoadingContacts(false);
+        return;
+      }
+
+      // Map to simple list with at least one phone or email
+      const mapped = data
+        .map((c: any) => {
+          const phone = c.phoneNumbers && c.phoneNumbers.length > 0 ? c.phoneNumbers[0].number : undefined;
+          const email = c.emails && c.emails.length > 0 ? c.emails[0].email : undefined;
+          return {
+            id: c.id,
+            name: c.name || (phone || email) || "Unknown",
+            phone,
+            email,
+          };
+        })
+        .filter((c: any) => c.phone || c.email);
+
+      setContactsList(mapped);
+      setContactsModalVisible(true);
+    } catch (err: any) {
+      console.error("Contacts error", err);
+      const msg = String(err && (err.message || err));
+      const moduleNotFound = /Cannot find module|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND/i.test(msg);
+      if (moduleNotFound) {
+        Alert.alert(
+          "Dependency missing",
+          "The 'expo-contacts' package is not installed. To enable contact picking run:\n\nnpx expo install expo-contacts\n\nThen restart the app."
+        );
+      } else {
+        Alert.alert("Error", "Unable to load contacts.");
+      }
+    } finally {
+      setLoadingContacts(false);
+    }
+  };
+
+  const filteredContacts = contactsList.filter((c: any) => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (c.name && c.name.toLowerCase().includes(q)) ||
+      (c.phone && c.phone.toLowerCase().includes(q)) ||
+      (c.email && c.email.toLowerCase().includes(q))
+    );
+  });
 
   const handleReviewPayment = () => {
     if (!recipient || !amount) {
@@ -177,7 +250,76 @@ export default function SendMoneyScreen() {
   }
 
   return (
-    <ScreenKeyboardAwareScrollView>
+    <View style={{ flex: 1, backgroundColor: theme.backgroundRoot }}>
+      <ScreenKeyboardAwareScrollView>
+        {/* Contacts picker modal */}
+        <Modal visible={contactsModalVisible} animationType="slide" onRequestClose={() => setContactsModalVisible(false)}>
+          <View style={{ flex: 1, padding: Spacing.lg, backgroundColor: theme.backgroundRoot }}>
+          <ThemedText type="h3">Select Contact</ThemedText>
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search name, phone or email"
+            placeholderTextColor={theme.textSecondary}
+            style={[
+              styles.searchInput,
+              { marginTop: Spacing.md, marginBottom: Spacing.md, backgroundColor: theme.card, color: theme.text },
+            ]}
+            multiline={false}
+            returnKeyType="search"
+          />
+          {loadingContacts ? (
+            <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+              <ActivityIndicator size="large" color={NexaVaultColors.primary} />
+            </View>
+          ) : (
+            <FlatList
+              data={filteredContacts}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={{ paddingBottom: Spacing.lg }}
+              ListEmptyComponent={() => (
+                <View style={{ padding: Spacing.lg, alignItems: "center" }}>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>No contacts found.</ThemedText>
+                </View>
+              )}
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => {
+                    // Select contact: use phone if available else email
+                    const recipientId = item.phone ? normalizePhone(item.phone) : item.email;
+                    setRecipient(recipientId);
+                    setRecipientName(item.name);
+                    setSelectedContact(item.id);
+                    setContactsModalVisible(false);
+                    setSearchQuery("");
+                    // show name briefly then keep user on SendMoney screen to enter amount
+                    Alert.alert("Selected", `${item.name} (${recipientId})`);
+                  }}
+                  style={[
+                    styles.contactCard,
+                    { marginBottom: Spacing.sm, backgroundColor: theme.card, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={[styles.avatar, { backgroundColor: NexaVaultColors.primary + "30" }]}> 
+                    <ThemedText style={[styles.avatarText, { color: NexaVaultColors.primary }]}> 
+                      {item.name ? item.name.charAt(0) : "#"}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.contactInfo}>
+                    <ThemedText style={[styles.contactName, { color: theme.text }]}>{item.name}</ThemedText>
+                    <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                      {item.phone || item.email}
+                    </ThemedText>
+                  </View>
+                </Pressable>
+              )}
+            />
+          )}
+          <Button onPress={() => { setContactsModalVisible(false); setSearchQuery(""); }} style={{ marginTop: Spacing.lg }}>
+            Close
+          </Button>
+        </View>
+      </Modal>
       <View style={styles.section}>
         <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
           Recent Contacts
@@ -191,6 +333,10 @@ export default function SendMoneyScreen() {
               onSelect={() => handleContactSelect(contact)}
             />
           ))}
+          <Pressable onPress={loadContacts} style={[styles.qrButton, { marginTop: Spacing.md }]}> 
+            <Feather name="phone" size={18} color={NexaVaultColors.primary} />
+            <ThemedText style={{ color: NexaVaultColors.primary, marginLeft: Spacing.sm }}>Pick from Contacts</ThemedText>
+          </Pressable>
         </View>
       </View>
 
@@ -198,20 +344,45 @@ export default function SendMoneyScreen() {
         <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
           {t("recipientUpi")}
         </ThemedText>
-        <View style={styles.inputContainer}>
-          <Feather name="user" size={20} color={theme.textSecondary} style={styles.inputIcon} />
-          <TextInput
-            style={[
-              styles.input,
-              { backgroundColor: theme.card, color: theme.text, borderColor: theme.border },
-            ]}
-            placeholder="Enter UPI ID or phone number"
-            placeholderTextColor={theme.textSecondary}
-            value={recipient}
-            onChangeText={setRecipient}
-            autoCapitalize="none"
-          />
-        </View>
+        {recipientName ? (
+          <View style={[styles.selectedContactCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={[styles.avatar, { backgroundColor: NexaVaultColors.primary + "30" }]}>
+              <ThemedText style={[styles.avatarText, { color: NexaVaultColors.primary }]}>
+                {recipientName.charAt(0).toUpperCase()}
+              </ThemedText>
+            </View>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={{ color: theme.text, fontWeight: "500" }}>{recipientName}</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 4 }}>
+                {recipient}
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={() => {
+                setRecipient("");
+                setRecipientName("");
+                setSelectedContact(null);
+              }}
+            >
+              <Feather name="x" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.inputContainer}>
+            <Feather name="user" size={20} color={theme.textSecondary} style={styles.inputIcon} />
+            <TextInput
+              style={[
+                styles.input,
+                { backgroundColor: theme.card, color: theme.text, borderColor: theme.border },
+              ]}
+              placeholder="Enter UPI ID or phone number"
+              placeholderTextColor={theme.textSecondary}
+              value={recipient}
+              onChangeText={setRecipient}
+              autoCapitalize="none"
+            />
+          </View>
+        )}
 
         <Pressable
           onPress={() => navigation.navigate("QRScanner")}
@@ -267,7 +438,8 @@ export default function SendMoneyScreen() {
       >
         {t("reviewPayment")}
       </Button>
-    </ScreenKeyboardAwareScrollView>
+      </ScreenKeyboardAwareScrollView>
+    </View>
   );
 }
 
@@ -289,6 +461,14 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
+  },
+  selectedContactCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
   },
   avatar: {
     width: 44,
@@ -326,6 +506,14 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     fontSize: 16,
+  },
+  searchInput: {
+    height: 44,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    fontSize: 16,
+    textAlignVertical: "center",
   },
   qrButton: {
     flexDirection: "row",
