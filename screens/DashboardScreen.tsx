@@ -178,7 +178,7 @@ export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { t } = useLanguage();
-  const { voiceGuideEnabled, toggleVoiceGuide, isOnline, setOnlineStatus } = useAuth();
+  const { voiceGuideEnabled, toggleVoiceGuide } = useAuth();
 
   const accountBalance = 5250.75;
 
@@ -281,10 +281,10 @@ export default function DashboardScreen() {
 
         <View style={styles.menuRow}>
           <MenuItem
-            icon="lock"
-            label={t("offlineOtp")}
-            color={NexaVaultColors.warning}
-            onPress={() => navigation.navigate("OfflineOtp")}
+            icon="maximize"
+            label={t("qrScanner")}
+            color={NexaVaultColors.info}
+            onPress={() => navigation.navigate("QRScanner")}
           />
           <VoiceAssistantButton onPress={() => navigation.navigate("VoiceAssistant")} />
           <MenuItem
@@ -308,42 +308,7 @@ export default function DashboardScreen() {
         </View>
       </View>
 
-      <View style={styles.networkStatus}>
-        <ThemedText type="caption" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-          {t("networkStatus")}
-        </ThemedText>
-        <View style={styles.networkToggle}>
-          <Feather
-            name={isOnline ? "wifi" : "wifi-off"}
-            size={18}
-            color={isOnline ? NexaVaultColors.success : theme.textSecondary}
-          />
-          <ThemedText
-            type="small"
-            style={[
-              styles.networkLabel,
-              { color: isOnline ? NexaVaultColors.primary : theme.textSecondary },
-            ]}
-          >
-            {t("online")}
-          </ThemedText>
-          <Switch
-            value={isOnline}
-            onValueChange={setOnlineStatus}
-            trackColor={{ false: theme.border, true: NexaVaultColors.primary + "60" }}
-            thumbColor={isOnline ? NexaVaultColors.primary : theme.backgroundSecondary}
-          />
-          <ThemedText
-            type="small"
-            style={[
-              styles.networkLabel,
-              { color: !isOnline ? NexaVaultColors.warning : theme.textSecondary },
-            ]}
-          >
-            {t("offline")}
-          </ThemedText>
-        </View>
-      </View>
+      {/* Network status removed per request */}
     </View>
   );
 }
@@ -502,15 +467,5 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  networkStatus: {
-    alignItems: "center",
-  },
-  networkToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  networkLabel: {
-    fontWeight: "500",
-  },
+  /* network status styles removed */
 });
